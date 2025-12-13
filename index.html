@@ -11,8 +11,8 @@
             --color-delegate: rgba(230, 129, 97, 0.08);
             --color-delete: rgba(167, 169, 169, 0.08);
             --color-do-text: #c01531;
-            --color-schedule-text: #3cc632;
-            --color-delegate-text: #6190e6;
+            --color-schedule-text: #327ac6;
+            --color-delegate-text: #4caf00;
             --color-delete-text: #7f7f7f;
             --color-border: #d0d0d0;
             --color-text: #333;
@@ -26,7 +26,7 @@
         body {
             margin: 0;
             padding: 20px;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif;
             background: linear-gradient(135deg, #f5f5f5 0%, #e8e8e8 100%);
             min-height: 100vh;
         }
@@ -44,7 +44,7 @@
             flex-wrap: nowrap;
             align-content: center;
             justify-content: space-between;
-        }   
+        }
 
         .header h1 {
             margin: 0;
@@ -251,6 +251,15 @@
             word-break: break-word;
         }
 
+        .task-timestamp {
+            font-size: 12px;
+            color: var(--color-gray);
+            font-style: italic;
+            white-space: nowrap;
+            flex-shrink: 0;
+            margin-right: 8px;
+        }
+
         .task-delete {
             width: 20px;
             height: 20px;
@@ -293,7 +302,6 @@
                 grid-template-columns: 1fr;
                 grid-template-rows: auto;
             }
-
             .quadrant {
                 min-height: 400px;
             }
@@ -303,12 +311,11 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>📊 Matrice di Eisenhower</h1>
+            <h1>Matrice di Eisenhower</h1>
             <p>Organizza i tuoi promemoria per urgenza e importanza</p>
         </div>
-
         <div class="matrix">
-            <!-- QUADRANT 1: DO (Urgent + Important) -->
+            <!-- QUADRANT 1: DO (Urgent & Important) -->
             <div class="quadrant quadrant-do" data-quadrant="do">
                 <div class="quadrant-header">
                     <span class="quadrant-title">FAI SUBITO</span>
@@ -392,6 +399,17 @@
             localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
         }
 
+        function formatDateTime(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleString('it-IT', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
         function renderTasks() {
             quadrants.forEach(quad => {
                 const area = document.getElementById(`area-${quad}`);
@@ -409,16 +427,13 @@
                 if (completedTasks.length > 0) {
                     const completedSection = document.createElement('div');
                     completedSection.className = 'completed-section';
-
                     const label = document.createElement('div');
                     label.className = 'completed-label';
-                    label.textContent = `✓ Completati (${completedTasks.length})`;
+                    label.textContent = `Completati (${completedTasks.length})`;
                     completedSection.appendChild(label);
-
                     completedTasks.forEach(task => {
                         completedSection.appendChild(createTaskElement(task, quad));
                     });
-
                     area.appendChild(completedSection);
                 }
             });
@@ -434,7 +449,8 @@
             item.innerHTML = `
                 <div class="task-complete" onclick="toggleComplete('${task.id}', '${quadrant}')"></div>
                 <div class="task-text">${escapeHtml(task.text)}</div>
-                <div class="task-delete" onclick="deleteTask('${task.id}', '${quadrant}')">✕</div>
+                <span class="task-timestamp">${formatDateTime(task.createdAt)}</span>
+                <div class="task-delete" onclick="deleteTask('${task.id}', '${quadrant}')">×</div>
             `;
 
             item.addEventListener('dragstart', handleDragStart);
@@ -446,10 +462,8 @@
         function handleDragStart(e) {
             const taskId = e.target.closest('.task-item').dataset.taskId;
             const quadrant = e.target.closest('.task-item').dataset.quadrant;
-
             e.dataTransfer.effectAllowed = 'move';
             e.dataTransfer.setData('text/plain', JSON.stringify({ taskId, quadrant }));
-
             e.target.closest('.task-item').classList.add('dragging');
         }
 
@@ -463,22 +477,20 @@
         function setupEventListeners() {
             // Drop zones
             document.querySelectorAll('.tasks-area').forEach(area => {
-                area.addEventListener('dragover', (e) => {
+                area.addEventListener('dragover', e => {
                     e.preventDefault();
                     e.dataTransfer.dropEffect = 'move';
                     area.classList.add('drag-over');
                 });
-
                 area.addEventListener('dragleave', () => {
                     area.classList.remove('drag-over');
                 });
-
                 area.addEventListener('drop', handleDrop);
             });
 
-            // Add task buttons
+            // Add task buttons (if they exist)
             document.querySelectorAll('.add-task-btn').forEach(btn => {
-                btn.addEventListener('click', (e) => {
+                btn.addEventListener('click', e => {
                     const quadrant = e.target.dataset.quadrant;
                     const input = document.querySelector(`.new-task-input[data-quadrant="${quadrant}"]`);
                     addTask(input.value, quadrant);
@@ -489,7 +501,7 @@
 
             // Add task on Enter key
             document.querySelectorAll('.new-task-input').forEach(input => {
-                input.addEventListener('keypress', (e) => {
+                input.addEventListener('keypress', e => {
                     if (e.key === 'Enter') {
                         const quadrant = e.target.dataset.quadrant;
                         addTask(e.target.value, quadrant);
@@ -502,12 +514,9 @@
         function handleDrop(e) {
             e.preventDefault();
             e.stopPropagation();
-
             const data = JSON.parse(e.dataTransfer.getData('text/plain'));
             const newQuadrant = e.currentTarget.closest('.quadrant').dataset.quadrant;
-
             moveTask(data.taskId, data.quadrant, newQuadrant);
-
             e.currentTarget.classList.remove('drag-over');
         }
 
@@ -532,7 +541,6 @@
                 // Reorder within same quadrant
                 const taskIndex = tasks[fromQuadrant].findIndex(t => t.id === taskId);
                 if (taskIndex === -1) return;
-
                 const task = tasks[fromQuadrant][taskIndex];
                 tasks[fromQuadrant].splice(taskIndex, 1);
                 tasks[fromQuadrant].push(task);
@@ -540,11 +548,9 @@
                 // Move to different quadrant
                 const task = tasks[fromQuadrant].find(t => t.id === taskId);
                 if (!task) return;
-
                 tasks[fromQuadrant] = tasks[fromQuadrant].filter(t => t.id !== taskId);
                 tasks[toQuadrant].push(task);
             }
-
             saveTasks();
             renderTasks();
         }
