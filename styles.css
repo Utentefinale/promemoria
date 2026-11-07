@@ -24,6 +24,7 @@ body {
 
 .container { max-width: 1600px; margin: 0 auto; }
 .header { text-align: center; margin-bottom: 10px; display: flex; align-items: center; flex-wrap: nowrap; align-content: center; justify-content: space-between; }
+.header { flex-direction: column; gap: 8px; }
 .header h1 { margin: 0 0 10px; color: var(--color-text); font-size: 32px; }
 .header p { margin: 0; color: var(--color-gray); font-size: 14px; }
 .matrix { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 5px; height: calc(100vh - 100px); min-height: 600px; }
@@ -67,3 +68,21 @@ body {
     .matrix { height: auto; grid-template-columns: 1fr; grid-template-rows: auto; }
     .quadrant { min-height: 400px; }
 }
+
+.add-fab { width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--color-schedule-text); color: white; font-size: 28px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
+.add-fab:hover { filter: brightness(1.1); }
+.modal-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4); display: flex; align-items: center; justify-content: center; z-index: 10; }
+.modal-overlay[hidden] { display: none; }
+.modal { background: white; border-radius: 12px; padding: 24px; width: min(420px, 92vw); display: flex; flex-direction: column; gap: 14px; }
+.modal h2 { margin: 0; font-size: 20px; }
+.modal > input[type=text] { padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 6px; font-size: 14px; }
+.modal fieldset { border: 1px solid var(--color-border); border-radius: 6px; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.modal label { font-size: 14px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.modal-actions button { padding: 8px 16px; border-radius: 6px; border: 1px solid var(--color-border); background: white; cursor: pointer; }
+.modal-actions button.primary { background: var(--color-schedule-text); border-color: var(--color-schedule-text); color: white; }
+.task-options { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: flex-end; max-width: 60%; }
+.task-options .opt { padding: 3px 8px; font-size: 12px; border: 1px solid var(--color-border); border-radius: 12px; background: white; cursor: pointer; }
+.task-options .opt.selected { background: var(--color-schedule-text); border-color: var(--color-schedule-text); color: white; }
+.opt-sep { width: 1px; height: 16px; background: var(--color-border); margin: 0 4px; }
+.task-item { cursor: pointer; }
