@@ -12,6 +12,7 @@
         <div class="header">
             <h1>Matrice di Eisenhower</h1>
             <p>Organizza i tuoi promemoria per urgenza e importanza</p>
+            <button type="button" class="add-fab" id="open-modal" aria-label="Nuovo promemoria">+</button>
         </div>
         <div class="matrix">
             <div class="quadrant quadrant-do" data-quadrant="do">
@@ -35,6 +36,29 @@
                 <div class="input-area"><div class="input-group"><input type="text" class="new-task-input" data-quadrant="delete" placeholder="Aggiungi un promemoria..."></div></div>
             </div>
         </div>
+    </div>
+    <div class="modal-overlay" id="modal" hidden>
+        <form class="modal" id="task-form">
+            <h2>Nuovo promemoria</h2>
+            <input type="text" id="task-text" placeholder="Cosa devi ricordare?" required>
+            <fieldset>
+                <legend>Per quando?</legend>
+                <label><input type="radio" name="when" value="now" checked> Ora</label>
+                <label><input type="radio" name="when" value="today"> Oggi</label>
+                <label><input type="radio" name="when" value="tomorrow"> Domani</label>
+                <label><input type="radio" name="when" value="weekend"> Fine settimana</label>
+                <label><input type="radio" name="when" value="week"> La prossima settimana</label>
+            </fieldset>
+            <fieldset>
+                <legend>Chi lo deve fare?</legend>
+                <label><input type="radio" name="who" value="me" checked> Tu</label>
+                <label><input type="radio" name="who" value="other"> Qualcun altro</label>
+            </fieldset>
+            <div class="modal-actions">
+                <button type="button" id="cancel-modal">Annulla</button>
+                <button type="submit" class="primary">Aggiungi</button>
+            </div>
+        </form>
     </div>
 </body>
 </html>

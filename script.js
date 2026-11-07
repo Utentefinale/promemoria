@@ -1,10 +1,14 @@
 const STORAGE_KEY = 'eisenhower-tasks';
 const quadrants = ['do', 'schedule', 'delegate', 'delete'];
+const WHEN_LABELS = { now: 'Ora', today: 'Oggi', tomorrow: 'Domani', weekend: 'Fine settimana', week: 'Prossima settimana' };
+const WHO_LABELS = { me: 'Tu', other: 'Qualcun altro' };
+let expandedTaskId = null;
 let tasks = { do: [], schedule: [], delegate: [], delete: [] };
 
 loadTasks();
 renderTasks();
 setupEventListeners();
+setupModal();
 
 function loadTasks() {
     const saved = localStorage.getItem(STORAGE_KEY);
@@ -17,6 +21,19 @@ function formatDateTime(dateString) {
     return new Date(dateString).toLocaleString('it-IT', {
         day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
     });
+}
+
+function quadrantFor(when, who) {
+    const urgent = when === 'now' || when === 'today';
+    const mine = who === 'me';
+    return urgent ? (mine ? 'do' : 'delegate') : (mine ? 'schedule' : 'delete');
+}
+
+function getMeta(task, quadrant) {
+    return {
+        when: task.when || (quadrant === 'do' || quadrant === 'delegate' ? 'today' : 'week'),
+        who: task.who || (quadrant === 'do' || quadrant === 'schedule' ? 'me' : 'other')
+    };
 }
 
 function renderTasks() {
@@ -45,11 +62,29 @@ function createTaskElement(task, quadrant) {
     item.draggable = !task.completed;
     item.dataset.taskId = task.id;
     item.dataset.quadrant = quadrant;
+    const meta = getMeta(task, quadrant);
+    const expanded = expandedTaskId === task.id && !task.completed;
+    const info = expanded
+        ? `<div class="task-options">
+            ${Object.entries(WHEN_LABELS).map(([k, l]) => `<button type="button" class="opt${meta.when === k ? ' selected' : ''}" data-when="${k}">${l}</button>`).join('')}
+            <span class="opt-sep"></span>
+            ${Object.entries(WHO_LABELS).map(([k, l]) => `<button type="button" class="opt${meta.who === k ? ' selected' : ''}" data-who="${k}">${l}</button>`).join('')}
+        </div>`
+        : `<span class="task-timestamp">${WHEN_LABELS[meta.when]} · ${WHO_LABELS[meta.who]}</span>`;
     item.innerHTML = `
         <div class="task-complete" onclick="toggleComplete('${task.id}', '${quadrant}')"></div>
         <div class="task-text">${escapeHtml(task.text)}</div>
-        <span class="task-timestamp">${formatDateTime(task.createdAt)}</span>
+        ${info}
         <div class="task-delete" onclick="deleteTask('${task.id}', '${quadrant}')">×</div>`;
+    item.addEventListener('click', event => {
+        const opt = event.target.closest('.opt');
+        if (opt) {
+            updateTaskMeta(task.id, quadrant, opt.dataset.when ? { when: opt.dataset.when } : { who: opt.dataset.who });
+        } else if (!event.target.closest('.task-complete, .task-delete') && !task.completed) {
+            expandedTaskId = expandedTaskId === task.id ? null : task.id;
+            renderTasks();
+        }
+    });
     item.addEventListener('dragstart', handleDragStart);
     item.addEventListener('dragend', handleDragEnd);
     return item;
@@ -86,6 +121,24 @@ function setupEventListeners() {
     });
 }
 
+function setupModal() {
+    const modal = document.getElementById('modal');
+    const form = document.getElementById('task-form');
+    const input = document.getElementById('task-text');
+    const close = () => { modal.hidden = true; form.reset(); };
+    document.getElementById('open-modal').addEventListener('click', () => { modal.hidden = false; input.focus(); });
+    document.getElementById('cancel-modal').addEventListener('click', close);
+    modal.addEventListener('click', event => { if (event.target === modal) close(); });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && !modal.hidden) close(); });
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        const when = form.elements.when.value;
+        const who = form.elements.who.value;
+        addTask(input.value, quadrantFor(when, who), when, who);
+        close();
+    });
+}
+
 function handleDrop(event) {
     event.preventDefault();
     event.stopPropagation();
@@ -95,12 +148,19 @@ function handleDrop(event) {
     target.classList.remove('drag-over');
 }
 
-function addTask(text, quadrant) {
+function addTask(text, quadrant, when, who) {
     const trimmed = text.trim();
     if (!trimmed) return;
-    tasks[quadrant].push({ id: Date.now().toString(), text: trimmed, completed: false, createdAt: new Date().toISOString() });
+    tasks[quadrant].push({ id: Date.now().toString(), text: trimmed, completed: false, when, who, createdAt: new Date().toISOString() });
     saveTasks();
     renderTasks();
+}
+
+function updateTaskMeta(taskId, quadrant, changes) {
+    const task = tasks[quadrant].find(item => item.id === taskId);
+    if (!task) return;
+    Object.assign(task, getMeta(task, quadrant), changes);
+    moveTask(taskId, quadrant, quadrantFor(task.when, task.who));
 }
 
 function moveTask(taskId, fromQuadrant, toQuadrant) {
