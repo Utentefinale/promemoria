@@ -5,17 +5,90 @@ const WHO_LABELS = { me: 'Tu', other: 'Qualcun altro' };
 let expandedTaskId = null;
 let tasks = { do: [], schedule: [], delegate: [], delete: [] };
 
-loadTasks();
-renderTasks();
+let saveTimer = null;
+let saving = Promise.resolve();
+
 setupEventListeners();
 setupModal();
+setupAuth();
 
-function loadTasks() {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) tasks = JSON.parse(saved);
+function setupAuth() {
+    const overlay = document.getElementById('auth');
+    const form = document.getElementById('auth-form');
+    const username = document.getElementById('auth-username');
+    const status = document.getElementById('auth-status');
+    const buttons = form.querySelectorAll('button');
+    const setBusy = busy => buttons.forEach(button => { button.disabled = busy; });
+    const fail = error => { status.textContent = error.message; setBusy(false); };
+
+    async function enter() {
+        status.textContent = 'Caricamento promemoria...';
+        await loadTasks();
+        renderTasks();
+        overlay.hidden = true;
+        document.body.classList.add('authenticated');
+        status.textContent = '';
+        setBusy(false);
+    }
+
+    document.getElementById('auth-login').addEventListener('click', async () => {
+        setBusy(true);
+        status.textContent = 'Conferma con la tua passkey...';
+        try {
+            await Auth.login();
+            await enter();
+        } catch (error) { fail(error); }
+    });
+
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        setBusy(true);
+        status.textContent = 'Creazione passkey...';
+        try {
+            await Auth.register(username.value.trim());
+            await enter();
+        } catch (error) { fail(error); }
+    });
+
+    document.getElementById('logout').addEventListener('click', async () => {
+        clearTimeout(saveTimer);
+        await flushSave();
+        await Auth.logout();
+        location.reload();
+    });
 }
 
-function saveTasks() { localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); }
+async function loadTasks() {
+    const vault = await Auth.loadVault();
+    if (vault) {
+        tasks = vault;
+        return;
+    }
+    // Prima sessione: importa i promemoria salvati localmente dalla versione precedente
+    const legacy = localStorage.getItem(STORAGE_KEY);
+    if (legacy) {
+        tasks = JSON.parse(legacy);
+        await Auth.saveVault(tasks);
+        localStorage.removeItem(STORAGE_KEY);
+    }
+}
+
+function saveTasks() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flushSave, 300);
+}
+
+function flushSave() {
+    saving = saving.then(() => Auth.saveVault(tasks)).then(
+        () => setSyncError(false),
+        () => setSyncError(true)
+    );
+    return saving;
+}
+
+function setSyncError(failed) {
+    document.getElementById('sync-error').hidden = !failed;
+}
 
 function formatDateTime(dateString) {
     return new Date(dateString).toLocaleString('it-IT', {

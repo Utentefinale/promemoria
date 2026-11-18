@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Matrice di Eisenhower</title>
     <link rel="stylesheet" href="styles.css">
+    <script src="auth.js" defer></script>
     <script src="script.js" defer></script>
 </head>
 <body>
@@ -12,6 +13,8 @@
         <div class="header">
             <h1>Matrice di Eisenhower</h1>
             <p>Organizza i tuoi promemoria per urgenza e importanza</p>
+            <p class="sync-error" id="sync-error" hidden>Salvataggio sul server non riuscito. Riprovo alla prossima modifica.</p>
+            <button type="button" class="logout-btn" id="logout">Esci</button>
             <button type="button" class="add-fab" id="open-modal" aria-label="Nuovo promemoria">+</button>
         </div>
         <div class="matrix">
@@ -36,6 +39,17 @@
                 <div class="input-area"><div class="input-group"><input type="text" class="new-task-input" data-quadrant="delete" placeholder="Aggiungi un promemoria..."></div></div>
             </div>
         </div>
+    </div>
+    <div class="modal-overlay" id="auth">
+        <form class="modal" id="auth-form">
+            <h2>Accedi con passkey</h2>
+            <p class="auth-note">I promemoria sono cifrati con la tua passkey: solo tu puoi leggerli.</p>
+            <button type="button" class="primary" id="auth-login">Accedi con passkey</button>
+            <hr>
+            <input type="text" id="auth-username" placeholder="Nome utente per registrarti" minlength="3" maxlength="32" autocomplete="username webauthn" required>
+            <button type="submit">Registrati con passkey</button>
+            <p class="auth-status" id="auth-status" role="status"></p>
+        </form>
     </div>
     <div class="modal-overlay" id="modal" hidden>
         <form class="modal" id="task-form">

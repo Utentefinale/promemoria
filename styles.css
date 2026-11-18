@@ -86,3 +86,17 @@ body {
 .task-options .opt.selected { background: var(--color-schedule-text); border-color: var(--color-schedule-text); color: white; }
 .opt-sep { width: 1px; height: 16px; background: var(--color-border); margin: 0 4px; }
 .task-item { cursor: pointer; }
+
+.container { visibility: hidden; }
+body.authenticated .container { visibility: visible; }
+.header { position: relative; }
+.logout-btn { position: absolute; top: 0; right: 0; padding: 6px 12px; border: 1px solid var(--color-border); border-radius: 6px; background: white; cursor: pointer; }
+.sync-error { color: #c0392b !important; }
+.sync-error[hidden] { display: none; }
+#auth { background: rgba(0, 0, 0, 0.55); z-index: 20; }
+#auth-form button { padding: 10px 16px; border-radius: 6px; border: 1px solid var(--color-border); background: white; cursor: pointer; font-size: 14px; }
+#auth-form button.primary { background: var(--color-schedule-text); border-color: var(--color-schedule-text); color: white; }
+#auth-form button:disabled { opacity: 0.6; cursor: wait; }
+#auth-form hr { width: 100%; border: 0; border-top: 1px solid var(--color-border); margin: 0; }
+.auth-note { margin: 0; font-size: 13px; color: var(--color-gray); }
+.auth-status { margin: 0; min-height: 18px; font-size: 13px; color: #c0392b; }
