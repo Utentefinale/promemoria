@@ -35,4 +35,5 @@ jobs:
             **/.git*/**
             **/node_modules/**
             .github/**
+            api/data/**
             README.md
