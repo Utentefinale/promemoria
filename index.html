@@ -13,6 +13,7 @@
         <div class="header">
             <h1>Matrice di Eisenhower</h1>
             <p>Organizza i tuoi promemoria per urgenza e importanza</p>
+            <p id="current-user"></p>
             <p class="sync-error" id="sync-error" hidden>Salvataggio sul server non riuscito. Riprovo alla prossima modifica.</p>
             <button type="button" class="logout-btn" id="logout">Esci</button>
             <button type="button" class="add-fab" id="open-modal" aria-label="Nuovo promemoria">+</button>
@@ -44,10 +45,15 @@
         <form class="modal" id="auth-form">
             <h2>Accedi con passkey</h2>
             <p class="auth-note">I promemoria sono cifrati con la tua passkey: solo tu puoi leggerli.</p>
+            <p id="recognized-user" hidden></p>
             <button type="button" class="primary" id="auth-login">Accedi con passkey</button>
-            <hr>
-            <input type="text" id="auth-username" placeholder="Nome utente per registrarti" minlength="3" maxlength="32" autocomplete="username webauthn" required>
-            <button type="submit">Registrati con passkey</button>
+            <div id="auth-register" class="auth-register">
+                <hr>
+                <input type="text" id="auth-username" placeholder="Nome utente per registrarti" minlength="3" maxlength="32" autocomplete="username webauthn" required>
+                <button type="submit">Registrati con passkey</button>
+            </div>
+            <button type="button" id="auth-logout" hidden>Esci o cambia utente</button>
+            <button type="button" id="auth-retry" hidden>Riprova verifica sessione</button>
             <p class="auth-status" id="auth-status" role="status"></p>
         </form>
     </div>
