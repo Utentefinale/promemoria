@@ -35,7 +35,15 @@ function ensure_data_dir(): void
     }
     $htaccess = DATA_DIR . '/.htaccess';
     if (!file_exists($htaccess)) {
-        file_put_contents($htaccess, "Require all denied\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n");
+        $tmp = DATA_DIR . '/.htaccess-' . bin2hex(random_bytes(6)) . '.tmp';
+        $rules = "Require all denied\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n";
+        if (file_put_contents($tmp, $rules, LOCK_EX) !== strlen($rules) || !rename($tmp, $htaccess)) {
+            if (is_file($tmp)) unlink($tmp);
+            throw new ApiError('Protezione storage non disponibile', 500);
+        }
+    }
+    if (!is_file($htaccess) || !is_readable($htaccess)) {
+        throw new ApiError('Protezione storage non disponibile', 500);
     }
 }
 
@@ -199,8 +207,7 @@ function rp_id(): string
 
 function expected_origin(): string
 {
-    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
     return ($https ? 'https://' : 'http://') . strtolower($_SERVER['HTTP_HOST'] ?? '');
 }
 

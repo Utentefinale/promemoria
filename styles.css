@@ -100,3 +100,6 @@ body.authenticated .container { visibility: visible; }
 #auth-form hr { width: 100%; border: 0; border-top: 1px solid var(--color-border); margin: 0; }
 .auth-note { margin: 0; font-size: 13px; color: var(--color-gray); }
 .auth-status { margin: 0; min-height: 18px; font-size: 13px; color: #c0392b; }
+.auth-register { display: flex; flex-direction: column; gap: 14px; }
+.auth-register[hidden], #auth-login[hidden], #auth-logout[hidden], #auth-retry[hidden], #recognized-user[hidden] { display: none; }
+.auth-register input { padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 6px; font-size: 14px; }

@@ -2,6 +2,7 @@ const Auth = (() => {
     const API = 'api/index.php';
     const PRF_SALT = new TextEncoder().encode('promemoria-eisenhower-vault-v1');
     let key = null;
+    let vaultUserId = null;
 
     const toB64u = buf => {
         const bytes = new Uint8Array(buf);
@@ -15,14 +16,23 @@ const Auth = (() => {
     };
 
     async function api(action, method = 'GET', payload) {
-        const response = await fetch(`${API}?a=${action}`, {
-            method,
-            credentials: 'same-origin',
-            headers: payload === undefined ? {} : { 'Content-Type': 'application/json' },
-            body: payload === undefined ? undefined : JSON.stringify(payload)
-        });
-        let data = {};
-        try { data = await response.json(); } catch { /* risposta non JSON */ }
+        let response;
+        try {
+            response = await fetch(`${API}?a=${action}`, {
+                method,
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: {
+                    ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }),
+                    ...(action === 'vault' && vaultUserId ? { 'X-Promemoria-User': vaultUserId } : {})
+                },
+                body: payload === undefined ? undefined : JSON.stringify(payload)
+            });
+        } catch {
+            throw new Error('Server non raggiungibile. Controlla la connessione e riprova.');
+        }
+        let data;
+        try { data = await response.json(); } catch { throw new Error('Risposta del server non valida.'); }
         if (!response.ok) {
             const error = new Error(data.error || 'Errore del server');
             error.status = response.status;
@@ -96,12 +106,13 @@ const Auth = (() => {
         }
         if (!secret) throw prfError();
         await deriveKey(secret);
+        vaultUserId = o.user.id;
         return o.user.name;
     }
 
-    async function login() {
+    async function login(unlock = false) {
         assertSupport();
-        const o = await api('login-options', 'POST', {});
+        const o = await api(unlock ? 'unlock-options' : 'login-options', 'POST', {});
         let assertion;
         try {
             assertion = await navigator.credentials.get({
@@ -110,6 +121,9 @@ const Auth = (() => {
                     rpId: o.rpId,
                     userVerification: o.userVerification,
                     timeout: o.timeout,
+                    ...(unlock ? { allowCredentials: o.allowCredentials.map(credential => ({
+                        type: credential.type, id: fromB64u(credential.id)
+                    })) } : {}),
                     extensions: { prf: { eval: { first: PRF_SALT } } }
                 }
             });
@@ -119,7 +133,7 @@ const Auth = (() => {
         if (!secret) throw prfError();
 
         const r = assertion.response;
-        const result = await api('login-verify', 'POST', {
+        const result = await api(unlock ? 'unlock-verify' : 'login-verify', 'POST', {
             credential: {
                 id: toB64u(assertion.rawId),
                 clientDataJSON: toB64u(r.clientDataJSON),
@@ -127,7 +141,11 @@ const Auth = (() => {
                 signature: toB64u(r.signature)
             }
         });
+        if (typeof result.userId !== 'string' || typeof result.username !== 'string') {
+            throw new Error('Risposta del server non valida.');
+        }
         await deriveKey(secret);
+        vaultUserId = result.userId;
         return result.username;
     }
 
@@ -138,8 +156,9 @@ const Auth = (() => {
     }
 
     async function logout() {
+        await api('logout', 'POST', {});
         key = null;
-        try { await api('logout', 'POST', {}); } catch { /* sessione già chiusa */ }
+        vaultUserId = null;
     }
 
     async function encrypt(value) {
@@ -154,7 +173,7 @@ const Auth = (() => {
     }
 
     return {
-        register, login, logout,
+        register, login, logout, me: () => api('me'),
         loadVault: async () => {
             const { vault } = await api('vault');
             return vault ? decrypt(vault) : null;

@@ -7,6 +7,8 @@ let tasks = { do: [], schedule: [], delegate: [], delete: [] };
 
 let saveTimer = null;
 let saving = Promise.resolve();
+let revision = 0;
+let savedRevision = 0;
 
 setupEventListeners();
 setupModal();
@@ -17,27 +19,75 @@ function setupAuth() {
     const form = document.getElementById('auth-form');
     const username = document.getElementById('auth-username');
     const status = document.getElementById('auth-status');
+    const recognized = document.getElementById('recognized-user');
+    const login = document.getElementById('auth-login');
+    const register = document.getElementById('auth-register');
+    const lockedLogout = document.getElementById('auth-logout');
+    const retry = document.getElementById('auth-retry');
     const buttons = form.querySelectorAll('button');
+    let currentUser = null;
     const setBusy = busy => buttons.forEach(button => { button.disabled = busy; });
     const fail = error => { status.textContent = error.message; setBusy(false); };
 
-    async function enter() {
+    function showSession(name) {
+        currentUser = name;
+        recognized.hidden = !name;
+        recognized.textContent = name ? `Sessione riconosciuta: ${name}. Sblocca i promemoria con la tua passkey.` : '';
+        login.hidden = false;
+        login.textContent = name ? 'Sblocca con passkey' : 'Accedi con passkey';
+        register.hidden = !!name;
+        lockedLogout.hidden = !name;
+        retry.hidden = true;
+    }
+
+    async function checkSession() {
+        setBusy(true);
+        status.textContent = 'Verifica della sessione...';
+        try {
+            const session = await Auth.me();
+            if (typeof session.authenticated !== 'boolean'
+                || (session.authenticated && typeof session.username !== 'string')) {
+                throw new Error('Risposta del server non valida.');
+            }
+            showSession(session.authenticated ? session.username : null);
+            status.textContent = session.authenticated ? '' : 'Sessione assente o scaduta. Accedi con la tua passkey.';
+        } catch (error) {
+            currentUser = null;
+            recognized.hidden = true;
+            login.hidden = true;
+            register.hidden = true;
+            lockedLogout.hidden = true;
+            retry.hidden = false;
+            status.textContent = error.message;
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function enter(name) {
         status.textContent = 'Caricamento promemoria...';
         await loadTasks();
         renderTasks();
+        document.getElementById('current-user').textContent = `Accesso: ${name}`;
         overlay.hidden = true;
         document.body.classList.add('authenticated');
         status.textContent = '';
         setBusy(false);
     }
 
-    document.getElementById('auth-login').addEventListener('click', async () => {
+    login.addEventListener('click', async () => {
         setBusy(true);
         status.textContent = 'Conferma con la tua passkey...';
         try {
-            await Auth.login();
-            await enter();
-        } catch (error) { fail(error); }
+            const name = await Auth.login(!!currentUser);
+            showSession(name);
+            await enter(name);
+        } catch (error) {
+            if (error.status === 401) {
+                await checkSession();
+                if (currentUser) status.textContent = error.message;
+            } else fail(error);
+        }
     });
 
     form.addEventListener('submit', async event => {
@@ -45,17 +95,40 @@ function setupAuth() {
         setBusy(true);
         status.textContent = 'Creazione passkey...';
         try {
-            await Auth.register(username.value.trim());
-            await enter();
+            const name = await Auth.register(username.value.trim());
+            showSession(name);
+            await enter(name);
         } catch (error) { fail(error); }
     });
 
-    document.getElementById('logout').addEventListener('click', async () => {
+    async function logout() {
+        setBusy(true);
+        const container = document.querySelector('.container');
+        container.inert = true;
+        document.getElementById('logout').disabled = true;
         clearTimeout(saveTimer);
-        await flushSave();
-        await Auth.logout();
-        location.reload();
-    });
+        try {
+            if (revision !== savedRevision && !await flushSave()) {
+                throw new Error('Promemoria non salvati: riprova prima di uscire.');
+            }
+            await Auth.logout();
+            location.reload();
+        } catch (error) {
+            if (overlay.hidden) {
+                document.getElementById('sync-error').textContent = error.message;
+                setSyncError(true);
+            } else {
+                fail(error);
+            }
+            setBusy(false);
+            container.inert = false;
+            document.getElementById('logout').disabled = false;
+        }
+    }
+    lockedLogout.addEventListener('click', logout);
+    document.getElementById('logout').addEventListener('click', logout);
+    retry.addEventListener('click', checkSession);
+    checkSession();
 }
 
 async function loadTasks() {
@@ -74,15 +147,26 @@ async function loadTasks() {
 }
 
 function saveTasks() {
+    revision++;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flushSave, 300);
 }
 
 function flushSave() {
-    saving = saving.then(() => Auth.saveVault(tasks)).then(
-        () => setSyncError(false),
-        () => setSyncError(true)
-    );
+    const currentRevision = revision;
+    const snapshot = structuredClone(tasks);
+    saving = saving.then(async () => {
+        try {
+            await Auth.saveVault(snapshot);
+            savedRevision = currentRevision;
+            setSyncError(false);
+            return true;
+        } catch (error) {
+            document.getElementById('sync-error').textContent = `Salvataggio non riuscito: ${error.message}`;
+            setSyncError(true);
+            return false;
+        }
+    });
     return saving;
 }
 
