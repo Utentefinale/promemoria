@@ -63,3 +63,7 @@ I promemoria cifrati sono salvati sul server in `api/data/` (file JSON, non vers
 ## Test
 
 Esegui `node --test tests/*.test.js` con Node.js e PHP disponibili.
+
+## Licenza
+
+Questo progetto è distribuito con licenza MIT: puoi vedere, usare, modificare e ridistribuire il codice, anche per scopi commerciali, a condizione di mantenere l'attribuzione all'autore, Dario Antonacci (https://darioantonacci.it), includendo l'avviso di copyright e il testo della licenza in ogni copia o porzione sostanziale del software. Il testo completo è nel file [LICENSE](LICENSE).
