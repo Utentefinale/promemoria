@@ -1,0 +1,14 @@
+{
+  "name": "Matrice di Eisenhower",
+  "short_name": "Promemoria",
+  "description": "Promemoria organizzati per urgenza e importanza, cifrati con la tua passkey.",
+  "lang": "it",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#f6f7f9",
+  "theme_color": "#f6f7f9",
+  "icons": [
+    { "src": "app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
