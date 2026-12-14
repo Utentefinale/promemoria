@@ -28,8 +28,9 @@ function start_session(): void
     clearstatcache(true, $path);
     $directory = realpath($path);
     $permissions = fileperms($path);
+    // Su Windows/IIS fileperms non riflette le ACL: il controllo POSIX vale solo fuori da Windows
     if (is_link($path) || !$directory || !is_dir($path) || !is_writable($path)
-        || $permissions === false || ($permissions & 0077) !== 0) {
+        || $permissions === false || (PHP_OS_FAMILY !== 'Windows' && ($permissions & 0077) !== 0)) {
         throw new ApiError('Directory privata delle sessioni non disponibile o non sicura', 500);
     }
     $secure = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';

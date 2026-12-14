@@ -31,7 +31,7 @@ function b64u_decode(string $str): string
 function ensure_data_dir(): void
 {
     foreach ([DATA_DIR, DATA_DIR . '/vaults'] as $dir) {
-        if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) throw new ApiError('Storage non disponibile', 500);
+        if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) throw new ApiError('Storage non disponibile', 500);
     }
     $htaccess = DATA_DIR . '/.htaccess';
     if (!file_exists($htaccess)) {
@@ -44,6 +44,14 @@ function ensure_data_dir(): void
     }
     if (!is_file($htaccess) || !is_readable($htaccess)) {
         throw new ApiError('Protezione storage non disponibile', 500);
+    }
+    // IIS (Aruba Windows) ignora .htaccess: serve web.config per negare l'accesso web ai dati
+    $webConfig = DATA_DIR . '/web.config';
+    if (!file_exists($webConfig)) {
+        $rules = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<configuration><system.webServer><authorization><deny users=\"*\" /></authorization></system.webServer></configuration>\n";
+        if (@file_put_contents($webConfig, $rules, LOCK_EX) !== strlen($rules)) {
+            throw new ApiError('Protezione storage non disponibile', 500);
+        }
     }
 }
 
