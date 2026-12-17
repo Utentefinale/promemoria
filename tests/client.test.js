@@ -11,15 +11,29 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 
 function setup(auth) {
     class Element {
-        constructor() { this.hidden = false; this.textContent = ''; this.disabled = false; this.events = {}; this.value = ''; }
+        constructor() {
+            this.hidden = false; this.textContent = ''; this.disabled = false; this.events = {}; this.value = '';
+            this.dataset = {}; this.attributes = {};
+            const classes = new Set();
+            this.classList = {
+                add: name => classes.add(name),
+                remove: name => classes.delete(name),
+                toggle: name => classes.has(name) ? (classes.delete(name), false) : (classes.add(name), true),
+                contains: name => classes.has(name)
+            };
+        }
         addEventListener(name, fn) { this.events[name] = fn; }
         querySelectorAll() { return buttons; }
+        setAttribute(name, value) { this.attributes[name] = value; }
+        removeAttribute(name) { delete this.attributes[name]; }
+        focus() {}
         reset() {}
         appendChild() {}
     }
     const ids = ['auth', 'auth-form', 'auth-username', 'auth-status', 'recognized-user', 'auth-login',
         'auth-register', 'auth-logout', 'auth-retry', 'logout', 'current-user', 'sync-error', 'modal',
-        'task-form', 'task-text', 'open-modal', 'cancel-modal', 'area-do', 'area-schedule', 'area-delegate', 'area-delete'];
+        'task-form', 'task-text', 'open-modal', 'cancel-modal', 'area-do', 'area-schedule', 'area-delegate', 'area-delete',
+        'nav-toggle', 'sidebar-scrim', 'search-input', 'clear-search', 'search-status'];
     const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
     const buttons = ['auth-login', 'auth-logout', 'auth-retry'].map(id => elements[id]);
     const classes = new Set();
@@ -29,7 +43,14 @@ function setup(auth) {
         querySelector: () => container,
         querySelectorAll: () => [],
         addEventListener() {},
-        body: { classList: { add: c => classes.add(c) } }
+        body: { classList: {
+            add: c => classes.add(c),
+            remove: c => classes.delete(c),
+            toggle: (c, force) => force === undefined
+                ? (classes.has(c) ? (classes.delete(c), false) : (classes.add(c), true))
+                : (force ? classes.add(c) : classes.delete(c), force),
+            contains: c => classes.has(c)
+        } }
     };
     const location = { reload() { location.reloaded = true; } };
     const context = { Auth: auth, document, location, localStorage: { getItem: () => null }, setTimeout, clearTimeout, structuredClone };
@@ -108,6 +129,16 @@ test('logout dalla schermata bloccata richiede conferma al server', async () => 
     await ui.elements['auth-logout'].events.click();
     assert.equal(logoutCalled, true);
     assert.equal(ui.location.reloaded, true);
+});
+
+test('ricerca promemoria ignora maiuscole e accenti', async () => {
+    const ui = setup({ me: async () => ({ authenticated: false }) });
+    await tick();
+    const matches = vm.runInNewContext(
+        "searchQuery = 'citta'; [taskMatchesSearch({ text: 'Andare in città' }), taskMatchesSearch({ text: 'Telefonare' })]",
+        ui.context
+    );
+    assert.deepEqual([...matches], [true, false]);
 });
 
 test('verifica della sessione invia cookie same-origin senza cache', async () => {
