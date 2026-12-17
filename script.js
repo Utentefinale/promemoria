@@ -3,6 +3,7 @@ const quadrants = ['do', 'schedule', 'delegate', 'delete'];
 const WHEN_LABELS = { now: 'Ora', today: 'Oggi', tomorrow: 'Domani', weekend: 'Fine settimana', week: 'Prossima settimana' };
 const WHO_LABELS = { me: 'Tu', other: 'Qualcun altro' };
 let expandedTaskId = null;
+let searchQuery = '';
 let tasks = { do: [], schedule: [], delegate: [], delete: [] };
 
 let saveTimer = null;
@@ -12,7 +13,72 @@ let savedRevision = 0;
 
 setupEventListeners();
 setupModal();
+setupNavigation();
+setupSearch();
 setupAuth();
+
+function setupNavigation() {
+    const toggle = document.getElementById('nav-toggle');
+    const scrim = document.getElementById('sidebar-scrim');
+    const closeSidebar = () => {
+        document.body.classList.remove('sidebar-open');
+        toggle.setAttribute('aria-expanded', 'false');
+        scrim.hidden = true;
+    };
+    toggle.addEventListener('click', () => {
+        const open = document.body.classList.toggle('sidebar-open');
+        toggle.setAttribute('aria-expanded', String(open));
+        scrim.hidden = !open;
+    });
+    scrim.addEventListener('click', closeSidebar);
+    document.querySelectorAll('.nav-item').forEach(item => {
+        item.addEventListener('click', () => {
+            showView(item.dataset.view);
+            if (typeof window !== 'undefined' && window.matchMedia('(max-width: 860px)').matches) closeSidebar();
+        });
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') closeSidebar();
+    });
+}
+
+function showView(view) {
+    document.querySelectorAll('.nav-item').forEach(item => {
+        if (item.dataset.view === view) item.setAttribute('aria-current', 'page');
+        else item.removeAttribute('aria-current');
+    });
+    document.querySelectorAll('[data-view-panel]').forEach(panel => {
+        panel.hidden = panel.dataset.viewPanel !== view;
+    });
+}
+
+function setupSearch() {
+    const input = document.getElementById('search-input');
+    const clear = document.getElementById('clear-search');
+    input.addEventListener('input', () => {
+        searchQuery = input.value.trim();
+        clear.hidden = !searchQuery;
+        document.body.classList.toggle('searching', !!searchQuery);
+        if (searchQuery) showView('giornata');
+        renderTasks();
+    });
+    clear.addEventListener('click', () => {
+        input.value = '';
+        searchQuery = '';
+        clear.hidden = true;
+        document.body.classList.remove('searching');
+        renderTasks();
+        input.focus();
+    });
+}
+
+function normalizeSearchText(text) {
+    return String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('it-IT');
+}
+
+function taskMatchesSearch(task) {
+    return !searchQuery || normalizeSearchText(task.text).includes(normalizeSearchText(searchQuery));
+}
 
 function setupAuth() {
     const overlay = document.getElementById('auth');
@@ -194,11 +260,14 @@ function getMeta(task, quadrant) {
 }
 
 function renderTasks() {
+    let resultCount = 0;
     quadrants.forEach(quadrant => {
         const area = document.getElementById(`area-${quadrant}`);
         area.innerHTML = '';
-        const activeTasks = tasks[quadrant].filter(task => !task.completed);
-        const completedTasks = tasks[quadrant].filter(task => task.completed);
+        const visibleTasks = tasks[quadrant].filter(taskMatchesSearch);
+        resultCount += visibleTasks.length;
+        const activeTasks = visibleTasks.filter(task => !task.completed);
+        const completedTasks = visibleTasks.filter(task => task.completed);
         activeTasks.forEach(task => area.appendChild(createTaskElement(task, quadrant)));
         if (completedTasks.length > 0) {
             const section = document.createElement('div');
@@ -211,6 +280,12 @@ function renderTasks() {
             area.appendChild(section);
         }
     });
+    const status = document.getElementById('search-status');
+    status.hidden = !searchQuery;
+    status.textContent = !searchQuery ? ''
+        : resultCount === 0 ? `Nessun risultato per “${searchQuery}”.`
+        : resultCount === 1 ? `1 risultato per “${searchQuery}”.`
+        : `${resultCount} risultati per “${searchQuery}”.`;
 }
 
 function createTaskElement(task, quadrant) {
