@@ -5,6 +5,22 @@ const WHO_LABELS = { me: 'Tu', other: 'Qualcun altro' };
 let expandedTaskId = null;
 let searchQuery = '';
 let tasks = { do: [], schedule: [], delegate: [], delete: [] };
+let work = emptyWork();
+
+function emptyWork() {
+    return { tasks: [], calls: [], checks: {}, checkDate: null, importedLocal: false };
+}
+
+function normalizeWork(value) {
+    const result = emptyWork();
+    if (!value || typeof value !== 'object') return result;
+    if (Array.isArray(value.tasks)) result.tasks = value.tasks;
+    if (Array.isArray(value.calls)) result.calls = value.calls;
+    if (value.checks && typeof value.checks === 'object') result.checks = value.checks;
+    result.checkDate = value.checkDate || null;
+    result.importedLocal = !!value.importedLocal;
+    return result;
+}
 
 let saveTimer = null;
 let saving = Promise.resolve();
@@ -61,6 +77,7 @@ function setupSearch() {
         document.body.classList.toggle('searching', !!searchQuery);
         if (searchQuery) showView('giornata');
         renderTasks();
+        if (typeof renderWork === 'function') renderWork();
     });
     clear.addEventListener('click', () => {
         input.value = '';
@@ -68,6 +85,7 @@ function setupSearch() {
         clear.hidden = true;
         document.body.classList.remove('searching');
         renderTasks();
+        if (typeof renderWork === 'function') renderWork();
         input.focus();
     });
 }
@@ -134,6 +152,7 @@ function setupAuth() {
         status.textContent = 'Caricamento promemoria...';
         await loadTasks();
         renderTasks();
+        if (typeof renderWork === 'function') renderWork();
         document.getElementById('current-user').textContent = `Accesso: ${name}`;
         overlay.hidden = true;
         document.body.classList.add('authenticated');
@@ -200,16 +219,42 @@ function setupAuth() {
 async function loadTasks() {
     const vault = await Auth.loadVault();
     if (vault) {
-        tasks = vault;
-        return;
+        if (vault.version === 2 && vault.tasks) {
+            tasks = vault.tasks;
+            work = normalizeWork(vault.work);
+        } else {
+            // Formato precedente: il vault conteneva solo i quadranti
+            tasks = vault;
+            work = emptyWork();
+        }
+    } else {
+        // Prima sessione: importa i promemoria salvati localmente dalla versione precedente
+        const legacy = localStorage.getItem(STORAGE_KEY);
+        if (legacy) {
+            tasks = JSON.parse(legacy);
+            localStorage.removeItem(STORAGE_KEY);
+        }
     }
-    // Prima sessione: importa i promemoria salvati localmente dalla versione precedente
-    const legacy = localStorage.getItem(STORAGE_KEY);
-    if (legacy) {
-        tasks = JSON.parse(legacy);
-        await Auth.saveVault(tasks);
-        localStorage.removeItem(STORAGE_KEY);
-    }
+    quadrants.forEach(quadrant => { if (!Array.isArray(tasks[quadrant])) tasks[quadrant] = []; });
+    importLocalWorkData();
+}
+
+function importLocalWorkData() {
+    // Giornata Leggera viveva sullo stesso dominio: i suoi dati locali
+    // vengono importati una sola volta nel vault cifrato, senza cancellare l'originale.
+    if (work.importedLocal || work.tasks.length || work.calls.length) return;
+    try {
+        const raw = localStorage.getItem('giornata-leggera-v1');
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (!Array.isArray(data.tasks) && !Array.isArray(data.calls)) return;
+        work.tasks = Array.isArray(data.tasks) ? data.tasks : [];
+        work.calls = Array.isArray(data.calls) ? data.calls : [];
+        work.checks = data.checks && typeof data.checks === 'object' ? data.checks : {};
+        work.checkDate = data.checkDate || null;
+        work.importedLocal = true;
+        saveTasks();
+    } catch { /* dati locali illeggibili: si parte vuoti */ }
 }
 
 function saveTasks() {
@@ -220,7 +265,7 @@ function saveTasks() {
 
 function flushSave() {
     const currentRevision = revision;
-    const snapshot = structuredClone(tasks);
+    const snapshot = structuredClone({ version: 2, tasks, work });
     saving = saving.then(async () => {
         try {
             await Auth.saveVault(snapshot);
@@ -282,10 +327,11 @@ function renderTasks() {
     });
     const status = document.getElementById('search-status');
     status.hidden = !searchQuery;
+    const workCount = typeof workMatchesCount === 'function' ? workMatchesCount() : { tasks: 0, calls: 0 };
+    const total = resultCount + workCount.tasks + workCount.calls;
     status.textContent = !searchQuery ? ''
-        : resultCount === 0 ? `Nessun risultato per “${searchQuery}”.`
-        : resultCount === 1 ? `1 risultato per “${searchQuery}”.`
-        : `${resultCount} risultati per “${searchQuery}”.`;
+        : total === 0 ? `Nessun risultato per “${searchQuery}”.`
+        : `Risultati per “${searchQuery}”: ${resultCount} promemoria, ${workCount.tasks} attività, ${workCount.calls} appunti call.`;
 }
 
 function createTaskElement(task, quadrant) {
