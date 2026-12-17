@@ -9,7 +9,7 @@ const script = fs.readFileSync(path.join(__dirname, '..', 'script.js'), 'utf8');
 const authScript = fs.readFileSync(path.join(__dirname, '..', 'auth.js'), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function setup(auth) {
+function setup(auth, storage = {}) {
     class Element {
         constructor() {
             this.hidden = false; this.textContent = ''; this.disabled = false; this.events = {}; this.value = '';
@@ -53,7 +53,7 @@ function setup(auth) {
         } }
     };
     const location = { reload() { location.reloaded = true; } };
-    const context = { Auth: auth, document, location, localStorage: { getItem: () => null }, setTimeout, clearTimeout, structuredClone };
+    const context = { Auth: auth, document, location, localStorage: { getItem: key => storage[key] ?? null, removeItem: key => { delete storage[key]; } }, setTimeout, clearTimeout, structuredClone };
     vm.runInNewContext(script, context);
     return { elements, classes, location, context };
 }
@@ -183,4 +183,41 @@ test('lo sblocco lega il vault all’utente verificato', async () => {
     assert.equal(await context.auth.login(true), 'Alice');
     await context.auth.saveVault({ do: [] });
     assert.equal(calls.at(-1).options.headers['X-Promemoria-User'], 'alice-id');
+});
+
+test('vault precedente con soli quadranti: promemoria caricati, lavoro vuoto', async () => {
+    const ui = setup({
+        me: async () => ({ authenticated: true, username: 'Alice' }),
+        login: async () => 'Alice',
+        loadVault: async () => ({ do: [{ id: '1', text: 'Prova', completed: false }], schedule: [], delegate: [], delete: [] })
+    });
+    await tick();
+    await ui.elements['auth-login'].events.click();
+    const summary = vm.runInNewContext("tasks.do.length + '/' + work.tasks.length + '/' + work.calls.length", ui.context);
+    assert.equal(summary, '1/0/0');
+});
+
+test('dati locali di Giornata Leggera importati una volta nel vault v2', async () => {
+    let saved = null;
+    const storage = {
+        'giornata-leggera-v1': JSON.stringify({
+            tasks: [{ id: 'a', title: 'Attività', section: 'oggi', done: false, createdAt: 1 }],
+            calls: [{ id: 'b', name: 'Call', when: '2026-12-17T10:00' }],
+            checks: {}, checkDate: '2026-12-17'
+        })
+    };
+    const ui = setup({
+        me: async () => ({ authenticated: true, username: 'Alice' }),
+        login: async () => 'Alice',
+        loadVault: async () => null,
+        saveVault: async value => { saved = value; }
+    }, storage);
+    await tick();
+    await ui.elements['auth-login'].events.click();
+    await new Promise(resolve => setTimeout(resolve, 450));
+    assert.equal(saved.version, 2);
+    assert.equal(saved.work.tasks.length, 1);
+    assert.equal(saved.work.calls.length, 1);
+    assert.equal(saved.work.importedLocal, true);
+    assert.ok(storage['giornata-leggera-v1'], 'la copia locale originale resta');
 });

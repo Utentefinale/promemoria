@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="styles.css">
     <script src="auth.js" defer></script>
     <script src="script.js" defer></script>
+    <script src="work.js" defer></script>
 </head>
 <body>
     <div class="container">
@@ -24,7 +25,6 @@
                 <p class="sync-error" id="sync-error" hidden>Salvataggio sul server non riuscito. Riprovo alla prossima modifica.</p>
             </div>
             <button type="button" class="add-fab" id="open-modal" aria-label="Nuovo promemoria">+</button>
-            <button type="button" class="logout-btn" id="logout">Esci</button>
         </header>
 
         <div class="app-layout">
@@ -57,6 +57,10 @@
                     </button>
                 </nav>
                 <p class="sidebar-user" id="current-user"></p>
+                <button type="button" class="logout-btn" id="logout">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+                    Esci
+                </button>
             </aside>
 
             <main class="content">
@@ -68,7 +72,7 @@
                     <label class="search-box">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
                         <span class="visually-hidden">Cerca nei promemoria</span>
-                        <input id="search-input" type="search" placeholder="Cerca nei promemoria…" autocomplete="off">
+                        <input id="search-input" type="search" placeholder="Cerca promemoria, attività e call…" autocomplete="off">
                     </label>
                     <button type="button" class="clear-search" id="clear-search" hidden>Mostra tutto</button>
                 </div>
@@ -95,12 +99,175 @@
                 <div class="input-area"><div class="input-group"><input type="text" class="new-task-input" data-quadrant="delete" placeholder="Aggiungi un promemoria..."></div></div>
             </div>
         </div>
+                    <div class="work-board-head">
+                        <h2>La mia giornata</h2>
+                        <p>Regola d’oro: <strong>una sola attività in “Ora”</strong> e <strong>massimo 3 priorità in “Oggi”</strong>.</p>
+                    </div>
+                    <div id="board-alert" class="alert" role="alert" hidden></div>
+                    <form id="work-task-form" class="card form-card">
+                        <h3 id="work-task-form-title">Aggiungi un’attività</h3>
+                        <input type="hidden" id="work-task-id">
+                        <div class="form-grid">
+                            <label>Titolo *
+                                <input id="work-task-title" required maxlength="140" placeholder="Es. Preparare la presentazione">
+                            </label>
+                            <label>Sezione
+                                <select id="work-task-section">
+                                    <option value="oggi">Oggi — priorità</option>
+                                    <option value="ora">Ora — sto facendo</option>
+                                    <option value="attesa">In attesa</option>
+                                    <option value="parcheggio" selected>Parcheggio</option>
+                                </select>
+                            </label>
+                        </div>
+                        <label>Note (facoltative)
+                            <textarea id="work-task-notes" rows="2" maxlength="600" placeholder="Dettagli, link interni, prossimi passi…"></textarea>
+                        </label>
+                        <div class="row">
+                            <button class="btn primary" type="submit" id="work-task-submit">Aggiungi</button>
+                            <button class="btn ghost" type="button" id="work-task-cancel" hidden>Annulla modifica</button>
+                        </div>
+                    </form>
+                    <div class="board" id="board">
+                        <section class="col" aria-labelledby="h-oggi">
+                            <h3 id="h-oggi">Oggi <span class="badge" id="count-oggi">0/3</span></h3>
+                            <p class="col-hint">Massimo 3 priorità vere.</p>
+                            <ul class="work-list" id="list-oggi"></ul>
+                            <p class="empty" id="empty-oggi">Nessuna priorità: scegline al massimo tre.</p>
+                        </section>
+                        <section class="col" aria-labelledby="h-ora">
+                            <h3 id="h-ora">Ora <span class="badge" id="count-ora">0/1</span></h3>
+                            <p class="col-hint">Una sola cosa attiva, tutto il resto è scritto.</p>
+                            <ul class="work-list" id="list-ora"></ul>
+                            <p class="empty" id="empty-ora">Niente in corso: trascina qui la testa, non le attività.</p>
+                        </section>
+                        <section class="col" aria-labelledby="h-attesa">
+                            <h3 id="h-attesa">In attesa <span class="badge" id="count-attesa">0</span></h3>
+                            <p class="col-hint">Bloccate da altri: non devi ricordarle tu.</p>
+                            <ul class="work-list" id="list-attesa"></ul>
+                            <p class="empty" id="empty-attesa">Nulla in attesa.</p>
+                        </section>
+                        <section class="col" aria-labelledby="h-parcheggio">
+                            <h3 id="h-parcheggio">Parcheggio <span class="badge" id="count-parcheggio">0</span></h3>
+                            <p class="col-hint">Idee e richieste future, fuori dalla testa.</p>
+                            <ul class="work-list" id="list-parcheggio"></ul>
+                            <p class="empty" id="empty-parcheggio">Parcheggio vuoto. Ottimo segno.</p>
+                        </section>
+                    </div>
                 </section>
-                <section class="section-panel" data-view-panel="call" hidden><h2>Appunti call</h2></section>
-                <section class="section-panel" data-view-panel="timer" hidden><h2>Timer pausa</h2></section>
-                <section class="section-panel" data-view-panel="chiusura" hidden><h2>Chiusura giornata</h2></section>
-                <section class="section-panel" data-view-panel="esporta" hidden><h2>Esporta per Copilot</h2></section>
-                <section class="section-panel" data-view-panel="dati" hidden><h2>I tuoi dati</h2></section>
+                <section data-view-panel="call" hidden>
+                    <div class="page-head">
+                        <h2>Appunti call</h2>
+                        <p>Quattro righe bastano: <strong>Decisione · Io · Altri · Aperto</strong>. Negli ultimi due minuti rileggile ad alta voce.</p>
+                    </div>
+                    <form id="call-form" class="card form-card">
+                        <h3 id="call-form-title">Nuovo appunto call</h3>
+                        <input type="hidden" id="call-id">
+                        <div class="form-grid">
+                            <label>Nome della call *
+                                <input id="call-name" required maxlength="140" placeholder="Es. Allineamento progetto X con…">
+                            </label>
+                            <label>Data e ora
+                                <input id="call-when" type="datetime-local">
+                            </label>
+                        </div>
+                        <div class="form-grid">
+                            <label>Decisione — cosa è stato deciso
+                                <textarea id="call-decisione" rows="2" maxlength="800"></textarea>
+                            </label>
+                            <label>Io — cosa devo fare io
+                                <textarea id="call-io" rows="2" maxlength="800"></textarea>
+                            </label>
+                            <label>Altri — chi fa cosa, entro quando
+                                <textarea id="call-altri" rows="2" maxlength="800"></textarea>
+                            </label>
+                            <label>Aperto — cosa resta da chiarire
+                                <textarea id="call-aperto" rows="2" maxlength="800"></textarea>
+                            </label>
+                        </div>
+                        <div class="row">
+                            <button class="btn primary" type="submit" id="call-submit">Salva appunto</button>
+                            <button class="btn ghost" type="button" id="call-cancel" hidden>Annulla modifica</button>
+                        </div>
+                    </form>
+                    <div id="call-list" class="call-list"></div>
+                    <p class="empty" id="call-empty">Nessun appunto call ancora. Il primo lo scrivi in meno di un minuto.</p>
+                </section>
+                <section data-view-panel="timer" hidden>
+                    <div class="page-head">
+                        <h2>Timer pausa</h2>
+                        <p>Tra una call e l’altra: alzati, bevi, guarda lontano. Bastano anche 90 secondi.</p>
+                    </div>
+                    <div class="card timer-card">
+                        <div class="timer-display" id="timer-display" aria-live="polite">05:00</div>
+                        <div class="row wrap">
+                            <button class="btn chip" data-min="2" type="button">2 min</button>
+                            <button class="btn chip" data-min="5" type="button">5 min</button>
+                            <button class="btn chip" data-min="10" type="button">10 min</button>
+                            <button class="btn chip" data-min="15" type="button">15 min</button>
+                        </div>
+                        <div class="row">
+                            <button class="btn primary" id="timer-start" type="button">Avvia</button>
+                            <button class="btn ghost" id="timer-reset" type="button">Azzera</button>
+                        </div>
+                        <p id="timer-msg" class="hint" role="status"></p>
+                    </div>
+                </section>
+                <section data-view-panel="chiusura" hidden>
+                    <div class="page-head">
+                        <h2>Chiusura giornata</h2>
+                        <p>Ultimi 5 minuti: chiudi i fili aperti, poi chiudi le schede di lavoro.</p>
+                    </div>
+                    <div class="card">
+                        <div id="checklist" class="checklist">
+                            <label><input type="checkbox" data-check="tasks"> Ho aggiornato attività e sezioni</label>
+                            <label><input type="checkbox" data-check="calls"> Ho scritto gli appunti delle call di oggi</label>
+                            <label><input type="checkbox" data-check="waiting"> Ho segnato cosa aspetto dagli altri</label>
+                            <label><input type="checkbox" data-check="tomorrow"> Ho scelto la prima azione di domani</label>
+                            <label><input type="checkbox" data-check="close"> Ho chiuso chat, mail e schede di lavoro</label>
+                        </div>
+                        <p class="hint" id="check-msg">La checklist si azzera da sola ogni giorno.</p>
+                    </div>
+                </section>
+                <section data-view-panel="esporta" hidden>
+                    <div class="page-head">
+                        <h2>Esporta per Copilot</h2>
+                        <p>Esportazione manuale e locale da allegare, se vuoi, nella chat del Copilot aziendale.</p>
+                    </div>
+                    <div class="card">
+                        <p>Formato consigliato: <strong>JSON</strong>. Se il tenant aziendale blocca i file JSON, usa l’alternativa <strong>Markdown (.md)</strong>, stessa informazione in forma testuale. L’esportazione include promemoria, attività di lavoro e appunti call.</p>
+                        <p>Il file viene generato in questo browser e scaricato sul tuo dispositivo: <strong>nessun invio automatico</strong>. Solo quando sei tu ad allegarlo in Copilot aziendale, il file esce dal browser ed è soggetto alle policy della tua azienda.</p>
+                        <div class="row wrap">
+                            <button class="btn primary" id="copilot-json" type="button">Esporta per Copilot (.json)</button>
+                            <button class="btn" id="copilot-md" type="button">Esporta per Copilot (.md)</button>
+                            <button class="btn" id="copy-prompt" type="button">Copia prompt per Copilot</button>
+                        </div>
+                        <p id="copilot-msg" class="hint" role="status" aria-live="polite"></p>
+                        <label class="prompt-label">Prompt pronto da incollare in Copilot dopo aver allegato il file
+                            <textarea id="copilot-prompt" rows="7" readonly></textarea>
+                        </label>
+                        <p class="hint">Flusso: 1) esporta il file, 2) allegalo nella chat di Copilot aziendale, 3) incolla il prompt, 4) fai la tua domanda, per esempio «Che cosa ho da fare oggi?» o «Quand’è che è stato detto di fare il progetto X, e in quale call?».</p>
+                    </div>
+                </section>
+                <section data-view-panel="dati" hidden>
+                    <div class="page-head">
+                        <h2>I tuoi dati</h2>
+                        <p>Backup, importazione e cancellazione completa.</p>
+                    </div>
+                    <div class="card">
+                        <p>Promemoria, attività e appunti call sono <strong>cifrati nel browser con la tua passkey</strong> prima di essere conservati sul server: il server vede solo dati cifrati. Se perdi la passkey, i dati non sono recuperabili: fai un backup ogni tanto.</p>
+                        <p id="import-note" class="hint" hidden></p>
+                        <div class="row wrap">
+                            <button class="btn" id="export-backup" type="button">Esporta backup JSON</button>
+                            <label class="btn file-btn">Importa backup JSON
+                                <input id="import-backup" type="file" accept="application/json,.json" hidden>
+                            </label>
+                            <button class="btn danger" id="wipe-data" type="button">Cancella tutti i dati</button>
+                        </div>
+                        <p class="hint">Puoi importare anche un backup di Giornata Leggera: attività e appunti call verranno aggiunti ai dati di lavoro.</p>
+                        <p id="data-msg" class="hint" role="status" aria-live="polite"></p>
+                    </div>
+                </section>
             </main>
         </div>
     </div>
